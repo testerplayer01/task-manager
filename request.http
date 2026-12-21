@@ -1,0 +1,26 @@
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+
+{
+  "title": "correct title2",
+  "description": "Test status"
+}
+###
+GET http://localhost:8080/api/tasks/search?title=Java
+###
+GET http://localhost:8080/api/tasks/search?status=NEW
+###
+GET http://localhost:8080/api/tasks/search?title=Java&status=NEW
+###
+GET http://localhost:8080/api/tasks/search
+###
+PUT http://localhost:8080/api/tasks/70
+Content-Type: application/json
+
+{
+  "title": "testtesttest",
+  "description": "Write API autotests",
+  "status": "IN_PROGRESS"
+}
+###
+DELETE http://localhost:8080/api/tasks/4
