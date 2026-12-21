@@ -93,10 +93,78 @@
       }else if(view==='week'){
         const days=[['ПН','14'],['ВТ','15'],['СР','16'],['ЧТ','17'],['ПТ','18'],['СБ','19'],['ВС','20']];panel.innerHTML='<div class="week-view">'+days.map((d,i)=>`<div class="week-col ${i===4?'current':''}"><h4>${d[0]}<b>${d[1]}</b></h4>${(i===4?shown.slice(0,3):i===5?shown.slice(3,5):i===1?[{title:'Записаться к стоматологу',time:'11:00'}]:[]).map((t,j)=>`<div class="week-task ${j===1?'orange':j===2?'green':''}">${esc(t.title)}<br><span style="color:#999bad">${t.time||'10:00'}</span></div>`).join('')}</div>`).join('')+'</div>';
       }else{
-        panel.innerHTML=`<div class="task-head"><div><strong>Задачи на сегодня</strong><small>${shown.length} дел</small></div><button class="text-btn" id="hideDone">Скрыть выполненные</button></div>`+(shown.length?shown.map(t=>`<div class="task ${t.done?'done':''}"><button class="check ${t.done?'done':''}" data-check="${t.id}" aria-label="Отметить выполненной">${t.done?'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8 3.2 3.2L13 4.5"/></svg>':''}</button><div class="task-copy"><div class="task-name">${esc(t.title)}</div><div class="task-meta"><span class="tag ${tagClass(t.category)}">${esc(t.category)}</span>${t.important?'<span class="important">↗ Важно</span>':''}</div></div><span class="task-time">${t.time}</span><button class="task-more" aria-label="Дополнительные действия">···</button></div>`).join(''):'<div class="empty">Все дела выполнены. Отличная работа ✨</div>');
+        panel.innerHTML=`<div class="task-head"><div><strong>Задачи на сегодня</strong><small>${shown.length} дел</small></div><button class="text-btn" id="hideDone">Скрыть выполненные</button></div>`+(shown.length?shown.map(t=>`<div class="task ${t.done?'done':''}"><button class="check ${t.done?'done':''}" data-check="${t.id}" aria-label="Отметить выполненной">${t.done?'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8 3.2 3.2L13 4.5"/></svg>':''}</button><div class="task-copy"><div class="task-name">${esc(t.title)}</div><div class="task-meta"><span class="tag ${tagClass(t.category)}">${esc(t.category)}</span>${t.important?'<span class="important">↗ Важно</span>':''}</div></div><span class="task-time">${t.time}</span><button class="task-more" data-delete="${t.id}" aria-label="Удалить задачу">×</button></div>`).join(''):'<div class="empty">Все дела выполнены. Отличная работа ✨</div>');
         document.querySelector('#hideDone').onclick=()=>{onlyOpen=true;document.querySelector('#filterBtn span').textContent='Активные';render()};
       }
-      document.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>{let t=tasks.find(x=>x.id===+b.dataset.check);t.done=!t.done;t.status=t.done?'done':'todo';save()});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=openModal);
+
+      document.querySelectorAll('[data-check]').forEach(b => {
+        b.onclick = async () => {
+          const task = tasks.find(x => x.id === Number(b.dataset.check));
+
+          if (!task) return;
+
+          const newStatus = task.done ? 'NEW' : 'DONE';
+
+          try {
+            const response = await fetch(
+                    `http://localhost:8080/api/tasks/${task.id}`,
+                    {
+                      method: 'PATCH',
+                      headers: {
+                        'Content-Type': 'application/json'
+                      },
+                      body: JSON.stringify({
+                        status: newStatus
+                      })
+                    }
+            );
+
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+
+            await response.json();
+            await loadTasks();
+
+            toast('Статус задачи обновлён');
+
+          } catch (error) {
+            console.error('Ошибка изменения статуса:', error);
+            toast('Не удалось изменить статус задачи');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-delete]').forEach(b => {
+        b.onclick = async () => {
+          const taskId = Number(b.dataset.delete);
+
+          if (!confirm('Удалить эту задачу?')) return;
+
+          try {
+            const response = await fetch(
+                    `http://localhost:8080/api/tasks/${taskId}`,
+                    {
+                      method: 'DELETE'
+                    }
+            );
+
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+
+            await loadTasks();
+
+            toast('Задача удалена');
+
+          } catch (error) {
+            console.error('Ошибка удаления задачи:', error);
+            toast('Не удалось удалить задачу');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-add]').forEach(b => b.onclick = openModal);
     }
     document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{view=el.dataset.view;render()});
     document.querySelector('#allTasks').onclick=()=>{onlyOpen=false;view='today';document.querySelector('#filterBtn span').textContent='Все задачи';render()};
@@ -105,7 +173,47 @@
     document.querySelector('#searchInput').oninput=e=>{query=e.target.value.trim().toLowerCase();render()};
     const modal=document.querySelector('#modal');function openModal(){modal.classList.add('open');setTimeout(()=>document.querySelector('#taskInput').focus(),50)}function closeModal(){modal.classList.remove('open')}
     document.querySelector('#addTask').onclick=openModal;document.querySelector('#cancelModal').onclick=closeModal;modal.onclick=e=>{if(e.target===modal)closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
-    document.querySelector('#taskForm').onsubmit=e=>{e.preventDefault();let title=document.querySelector('#taskInput').value.trim();if(!title)return;tasks.push({id:Date.now(),title,category:document.querySelector('#taskCategory').value,time:document.querySelector('#taskTime').value||'18:00',done:false,status:'todo'});save();e.target.reset();document.querySelector('#taskTime').value='18:00';closeModal();toast('Задача добавлена')};
+
+    document.querySelector('#taskForm').onsubmit = async e => {
+      e.preventDefault();
+
+      const title = document.querySelector('#taskInput').value.trim();
+
+      if (!title) return;
+
+      const taskData = {
+        title: title,
+        description: ""
+      };
+
+      try {
+        const response = await fetch('http://localhost:8080/api/tasks', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(taskData)
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const createdTask = await response.json();
+
+        await loadTasks();
+
+        e.target.reset();
+        document.querySelector('#taskTime').value = '18:00';
+
+        closeModal();
+        toast(`Задача создана. ID: ${createdTask.id}`);
+
+      } catch (error) {
+        console.error('Ошибка создания задачи:', error);
+        toast('Не удалось создать задачу');
+      }
+    };
     let timer;function toast(s){let el=document.querySelector('#toast');el.textContent=s;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),2000)}
     document.querySelector('#calendar').innerHTML='<span></span>'+Array.from({length:31},(_,i)=>{let n=i+1;return `<span class="day ${n===18?'selected':n===17?'today':''} ${[3,8,12,22,26].includes(n)?'has':''}">${n}</span>`}).join('');
     loadTasks().catch(error => {

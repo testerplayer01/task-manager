@@ -1,11 +1,13 @@
 package com.example.taskmanager.task;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public class UpdateTaskRequest {
     @NotBlank
     private String title;
     private String description;
+    @NotNull
     private TaskStatus status;
 
     public String getTitle() {
