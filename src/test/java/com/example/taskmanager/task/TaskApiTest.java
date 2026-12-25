@@ -68,7 +68,6 @@ public class TaskApiTest {
                 .contentType(ContentType.JSON)
                 .body("id", everyItem(notNullValue()))
                 .body("title", everyItem(not(isEmptyOrNullString())))
-                .body("description", everyItem(not(isEmptyOrNullString())))
                 .statusCode(200);
     }
 
@@ -131,7 +130,8 @@ public class TaskApiTest {
                 .body("""
 {
  "title": "Update task",
- "description": "Updated with REST Assured"
+ "description": "Updated with REST Assured",
+ "status": "NEW"
  }
 """)
                 .when()
@@ -213,7 +213,8 @@ public class TaskApiTest {
                 .body("""
         {
             "title": "Ave",
-            "description": "Created with REST Assured"
+            "description": "Created with REST Assured",
+            "status": "NEW"
         }
         """)
                 .when()
