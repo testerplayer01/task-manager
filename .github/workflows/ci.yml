@@ -116,6 +116,16 @@ jobs:
           ./gradlew test \
             --tests "com.example.taskmanager.tests.TaskApiClientTest"
 
+      - name: Upload API Allure Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-api
+          path: build/allure-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+
   ui-tests:
     name: UI Integration Tests
     runs-on: ubuntu-latest
@@ -195,3 +205,87 @@ jobs:
         run: |
           ./gradlew test \
             --tests "com.example.taskmanager.tests.TaskIntegrationTest"
+
+      - name: Upload UI Allure Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-ui
+          path: build/allure-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  allure-report:
+    name: Generate Allure Report
+    runs-on: ubuntu-latest
+
+    needs:
+      - api-tests
+      - ui-tests
+
+    if: always()
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download API Allure Results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: allure-results-api
+          path: allure-results-api
+
+      - name: Download UI Allure Results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: allure-results-ui
+          path: allure-results-ui
+
+      - name: Merge Allure Results
+        run: |
+          mkdir -p build/allure-results
+
+          if [ -d allure-results-api ]; then
+            cp -a allure-results-api/. build/allure-results/
+          fi
+
+          if [ -d allure-results-ui ]; then
+            cp -a allure-results-ui/. build/allure-results/
+          fi
+
+      - name: Check Allure Results
+        id: check-results
+        run: |
+          if find build/allure-results -maxdepth 1 -name '*-result.json' -print -quit | grep -q .; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "No Allure test results found"
+          fi
+
+      - name: Generate Allure Report
+        if: steps.check-results.outputs.available == 'true'
+        run: ./gradlew allureReport
+
+      - name: Upload Allure HTML Report
+        if: steps.check-results.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: task-manager-allure-report
+          path: build/reports/allure-report/
+          if-no-files-found: error
+          retention-days: 14
+
+

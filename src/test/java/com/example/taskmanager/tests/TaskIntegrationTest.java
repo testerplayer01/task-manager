@@ -8,9 +8,18 @@ import com.example.taskmanager.config.BrowserConfig;
 import static com.codeborne.selenide.Selenide.*;
 import static com.codeborne.selenide.Condition.*;
 
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Story;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Description;
+
 
 import java.util.UUID;
 
+@Epic("Task Manager")
+@Feature("UI Integration")
 public class TaskIntegrationTest {
     private TaskApiClient taskApiClient;
     private long taskId;
@@ -23,6 +32,9 @@ public class TaskIntegrationTest {
         open("http://127.0.0.1:8000");
     }
 
+    @Story("Display API-created task in UI")
+    @Severity(SeverityLevel.CRITICAL)
+    @Description("Verify that a task created through the API is displayed correctly in the user interface")
     @Test
     void createTask_shouldBeVisibleInUI(){
         taskTitle = "Integration task" + UUID.randomUUID();
