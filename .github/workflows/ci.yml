@@ -115,3 +115,83 @@ jobs:
         run: |
           ./gradlew test \
             --tests "com.example.taskmanager.tests.TaskApiClientTest"
+
+  ui-tests:
+    name: UI Integration Tests
+    runs-on: ubuntu-latest
+    needs: api-tests
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: task_manager
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d task_manager"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify Chrome
+        run: google-chrome --version
+
+      - name: Build application
+        run: ./gradlew bootJar
+
+      - name: Start Spring Boot application
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/task_manager
+          DB_USERNAME: postgres
+          DB_PASSWORD: test_password
+        run: |
+          java -jar build/libs/task-manager-0.0.1-SNAPSHOT.jar > app.log 2>&1 &
+
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8080/api/tasks; then
+              echo "Application is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Application failed to start"
+          cat app.log
+          exit 1
+
+      - name: Start Frontend
+        run: |
+          python3 -m http.server 8000 --directory frontend > frontend.log 2>&1 &
+
+          for i in {1..15}; do
+            if curl -fsS http://127.0.0.1:8000/; then
+              echo "Frontend is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Frontend failed to start"
+          cat frontend.log
+          exit 1
+
+      - name: Run UI integration tests
+        run: |
+          ./gradlew test \
+            --tests "com.example.taskmanager.tests.TaskIntegrationTest"
